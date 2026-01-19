@@ -327,12 +327,13 @@ class LightenerLight(LightGroup):
         # Let the Group integration make its magic, which includes recalculating the brightness.
         super().async_update_group_state()
 
-        common_level: set = None
+        common_level: set | None = None
+        levels: list[list[int]] = []
+        entity_states: list[tuple[list[int], bool]] = []  # (levels, is_off)
 
         if self.is_on:
-            # Calculates the brighteness by checking if the current levels in al controlled lights
+            # Calculates the brightness by checking if the current levels in all controlled lights
             # preciselly match one of the possible values for this lightener.
-            levels = []
             for entity_id in self._entity_ids:
                 state = self.hass.states.get(entity_id)
 
@@ -355,8 +356,10 @@ class LightenerLight(LightGroup):
                                 entity_brightness = state.attributes.get(
                                     ATTR_BRIGHTNESS, 255
                                 )
+                                is_off = False
                             else:
                                 entity_brightness = 0
+                                is_off = True
 
                             _LOGGER.debug(
                                 "Current brightness of `%s` is `%s`",
@@ -365,11 +368,12 @@ class LightenerLight(LightGroup):
                             )
 
                             if entity_brightness is not None:
-                                levels.append(
-                                    entity.translate_brightness_back(entity_brightness)
-                                )
+                                entity_levels = entity.translate_brightness_back(entity_brightness)
+                                levels.append(entity_levels)
+                                entity_states.append((entity_levels, is_off))
                             else:
                                 levels.append([])
+                                entity_states.append(([], False))
 
             if levels:
                 # If the current lightener level is not present in the possible levels of the controlled lights.
@@ -383,13 +387,26 @@ class LightenerLight(LightGroup):
             # Use the common level if any was found.
             self._attr_brightness = common_level.pop()
         else:
-            self._attr_brightness = (
-                self._prefered_brightness
-                if is_lightener_change
-                else current_brightness
-                if self.is_on or was_off
-                else None
-            )
+            # Fallback when there is no strict common level: use the average
+            # of all possible levels across entities, if available.
+            # For OFF entities, contribute 0 to the average instead of all possible levels.
+            flattened = []
+            for entity_levels, is_off in entity_states:
+                if is_off:
+                    # OFF entities contribute a single 0 value
+                    flattened.append(0)
+                else:
+                    # ON entities contribute all their possible levels
+                    flattened.extend(entity_levels)
+
+            if flattened:
+                self._attr_brightness = round(sum(flattened) / len(flattened))
+            else:
+                self._attr_brightness = (
+                    self._prefered_brightness
+                    if is_lightener_change
+                    else current_brightness if self.is_on or was_off else None
+                )
 
         _LOGGER.debug(
             "Setting the brightness of `%s` to `%s`",

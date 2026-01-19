@@ -1,19 +1,48 @@
 """Lightener Integration."""
 
 import logging
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntry
 
+from .const import DOMAIN
 from .config_flow import LightenerConfigFlow
 
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.LIGHT]
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Set up the Lightener component."""
+    
+    # Import websocket API setup (deferred to avoid circular imports)
+    from .websocket_api import async_setup_websocket_api
+    
+    # Register websocket API
+    async_setup_websocket_api(hass)
+    
+    # Register the frontend resources
+    www_path = Path(__file__).parent / "www"
+    
+    if www_path.exists():
+        await hass.http.async_register_static_paths([
+            StaticPathConfig("/lightener", str(www_path), cache_headers=False)
+        ])
+        
+        # Store reference in hass.data
+        hass.data.setdefault(DOMAIN, {})
+        hass.data[DOMAIN]["frontend_loaded"] = True
+        
+        _LOGGER.debug("Lightener frontend resources registered at /lightener")
+    
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

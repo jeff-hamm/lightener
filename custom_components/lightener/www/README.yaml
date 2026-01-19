@@ -1,0 +1,38 @@
+# Lightener Config Card Usage
+# 
+# First, add this resource to your Lovelace configuration:
+# 
+# In configuration.yaml:
+#   lovelace:
+#     resources:
+#       - url: /local/lightener/lightener-config-card.js
+#         type: module
+#
+# Or add via UI: Settings -> Dashboards -> Resources -> Add Resource
+#   URL: /local/lightener/lightener-config-card.js
+#   Type: JavaScript Module
+#
+# Example card configuration:
+
+type: custom:lightener-config-card
+entity: light.my_lightener_light
+# Optional: Pass entities config directly for editing
+# entities:
+#   light.living_room_lamp:
+#     brightness:
+#       1: 1
+#       50: 75
+#       100: 100
+#   light.ceiling_light:
+#     brightness:
+#       1: 0
+#       50: 50
+#       100: 100
+
+# The card will display a chart where:
+# - X axis represents the virtual Lightener brightness (0-100%)
+# - Y axis represents each controlled entity's brightness (0-100%)
+# - Each entity is a separate line on the chart
+# - Drag points to adjust the brightness mapping
+# - Add new control points with the form below the chart
+# - Click "Save" to persist changes
